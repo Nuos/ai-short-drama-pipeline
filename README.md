@@ -85,6 +85,8 @@ cp -r . .claude/skills/historical-drama-h3-episode-pipeline
 
 ### 2. 配置远端
 
+本流程依赖一个远端 H3 生成服务（本地 ComfyUI + 网页控制台）。搭建方法参见公开仓库 [comfy-remote-console-skill](https://github.com/pixelaigc/comfy-remote-console-skill)。
+
 生成能力通过环境变量提供，不写死在脚本里：
 
 ```bash

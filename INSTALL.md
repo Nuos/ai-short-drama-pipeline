@@ -40,7 +40,7 @@ SKILL 名称：`historical-drama-h3-episode-pipeline`
 
 skill 只写方法，实际跑流水线依赖这些外部条件；新电脑要产出成片，须满足：
 
-1. **远端生成台**：本流程用远端 H3 生成（图生视频）。需能访问该远端服务，并设置两个环境变量（token 不写死在文件里）：
+1. **远端生成台**：本流程用远端 H3 生成（图生视频）。远端服务（本地 ComfyUI + 手机网页控制台 + 公网隧道）的搭建方法参见公开仓库 `comfy-remote-console-skill`（https://github.com/pixelaigc/comfy-remote-console-skill）。需能访问该远端服务，并设置两个环境变量（token 不写死在文件里）：
    - `H3_REMOTE_URL`：远端地址，如 `https://<你的域名或IP>`
    - `H3_DIRECTOR_TOKEN`： Bearer 鉴权 token
    - Windows 临时设置：
