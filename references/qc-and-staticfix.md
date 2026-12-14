@@ -10,7 +10,7 @@ pip install faster-whisper
 ```
 
 流程：
-1. 抽每段音轨 → faster-whisper small 转录，拿到逐句时间码与汉字流。
+1. 抽每段音轨 → faster-whisper **tiny**（78MB，镜像源可达；small 486MB 常被限速）转录，拿到逐句时间码与汉字流。tiny 同音字有误识但**时间码准**，够用。
 2. 与目标台词比对，算相似度（汉字序列匹配）。
 3. 门槛：**相似度 ≥ 0.88**；同时检查吞句（开头/中间整句缺失）、错字、循环重复（某句重复十几次）。
 4. 低于门槛：判为台词说乱 → 是提示词结构问题，回去改分镜重跑该段，**不是换 seed**。
@@ -64,6 +64,7 @@ K = 从头连续 (d < 6.0) 的帧数; K = clamp(K, 1, 20)
 - **过渡段多次微调是常态**：s2 先用 K=9 补帧首帧仍有半透明角色卡残影，K=12 才干净。补完必须逐段抽首帧目视，看到纯剧情画面才算过，别信一次诊断。渐升段建议直接抽头 30 帧拼图（每 3 帧一张）定位"角色卡彻底消失"的帧号。
 - **【最坑变体】帧差从首帧就跳高、阈值法直接得 K=1，但人像残影仍在**：当角色卡溶解到"全新场景"（而非同场景渐变）时，与首帧差在第1帧就跳到 40+（如 `0 47 48 51 54 55...`），阈值法判"硬切 K=1"完全错误——实际是长达 0.8s 的交叉溶解，人像半透明叠在新场景上。**这种阈值法完全失效，只能靠 0.1s 间隔密集帧拼图目视**（逐帧看人像残影何时彻底消失）。实测《半块橡皮》s1：阈值法 K=1 → 首帧有人像融在画面里；K=15 仍有残影（克隆的正好是过渡帧）；K=20 才干净。
 - 兜底命令：抽前 60 帧每 5 帧拼图（`qc_s1_头60帧.jpg`）目视确认角色卡/过渡何时彻底消失，再定 K；遇到上面那种"帧差跳高但仍有残影"时，改用 0.1s 间隔拼图。合成后务必抽补帧版首帧验收（`ffmpeg -i out -frames:v 1 first.jpg`），看到纯剧情画面才算过。
+- **【残影漏判 2026-12】成片段首还要复查**：灰度差阈值法（如 <55）可能漏掉**半透明参考图残影**——白穹 47.0s 处 s4 段首仍有 3 帧半透明残影，阈值法判过。逐段补帧验收不够，**成片每个段边界抽 0.1s 密集帧目视**；发现残影就剪掉那几帧重编码，并将字幕时间码同步前移对应时长。
 
 本次教训（《余烬》返工）：第一版用相邻帧差+相对阈值，`static_head.json` 里 21/24 段判 K=0，导致 24 段段头白底设定卡全部残留；改用与首帧差绝对阈值后修复。历史剧首版实测：s1=2、s2=5、s3=5、s4=1 帧。
 
@@ -74,13 +75,14 @@ K = 从头连续 (d < 6.0) 的帧数; K = clamp(K, 1, 20)
 ```bash
 ffmpeg -v error -i "<src>.mp4" \
   -vf "trim=start_frame=K,setpts=PTS-STARTPTS,\
-tpad=start_mode=clone:start_duration=K/24,\
+tpad=start_mode=clone:start=K,\
 scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=24,format=yuv420p" \
   -c:v libx264 -preset ultrafast -crf 28 -c:a aac -b:a 192k -ar 48000 -ac 2 \
   -y "<out>/<seg>_pad.mp4"
 ```
 
-- `tpad=start_mode=clone:start_duration=K/24` 放在 `trim` 之后：用紧随其后的真实画面定格补回段头。
+- `tpad=start_mode=clone:start=K` 放在 `trim` 之后：用紧随其后的真实画面定格补回段头 K 帧。
+- 若所用 ffmpeg 不接受 `start=`，退用 `start_duration=<小数秒>`（如 `0.5417`）；**不要写分数 `K/24`**（ffmpeg 9.0 会报 `Unable to parse "start_duration" option value "10/24"`）。
 - 音频轨**不加 atrim**，原样重编码，保留原始时长。
 - 验证：`ffprobe` 比对补帧前后音频流 duration 一致；`select='lt(n,8)'` 拼图确认段头已是有效剧情画面而非静态参考图。
 
@@ -99,7 +101,14 @@ scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=24,forma
 - 有些构建支持 `start_frames`。用 `start=<帧数>` 最通用，直接补 K 帧，不用换算秒。
 - 本机无 ffmpeg 时的取巧方案：`pip install imageio-ffmpeg`（PyPI 可达，wheel 自带静态 ffmpeg，约 80MB），`python -c "import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())"` 拿路径。`brew install ffmpeg` 可能卡在 ghcr.io bottle 下载十几分钟；evermeet.cx 的 `getrelease/zip` API 已下线（返回 410 `API endpoint removed due to exorbitant abuse`）。
 
-## 五、抽帧定位串台（需要时）
+## 五、段尾复读截尾（需要时）
+
+模型收尾偶尔复读词句（如尾段 10.4–11.6s 重复"哪一篇"）或拖出杂音：
+- **按嘴部闭合点截尾**：逐 0.1s 抽帧看演员嘴何时闭合，以该点为终点（如 12 秒三镜段收到 9.9 秒），不要等 ASR 判完（ASR 可能把复读并进上一句）。
+- 截尾用 `-t <秒>` 输出选项（或 `trim=end=<秒>`）；字幕时间码不得越过截点；合成后核对成片总时长 = 各段实测之和。
+- 截尾前先看截掉的是否剧情必要台词：只截尾部的重复/杂音，不动正句。
+
+## 六、抽帧定位串台（需要时）
 
 用户早期要求「ASR 错位那几秒先别动」时，只改分镜让画面服从既有时间轴：
 - 逐帧扫描找到实际镜头切点与台词 ASR 时间，做对照表。
