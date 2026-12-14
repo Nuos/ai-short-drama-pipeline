@@ -14,6 +14,9 @@ triggers:
   - 静态帧/静帧
   - 段头补帧
   - 双轨质检
+  - 角色设定图/角色设定卡
+  - 首帧参考图
+  - 合集参考图
   - 音量均衡
   - 封面首帧
   - 发布件
@@ -109,9 +112,9 @@ metadata:
 
 **阶段 1 · 拆分与台词**：把整集台词按说话人整理，切成 N 段（通常 15 秒）；每段台词砍到装得下（约 3.0–3.7 字/秒），必要时砍掉反复被模型吞掉的短反打，但要先确认不改变剧情。
 
-**阶段 2 · 提示词**：每段一份 H3 七段式提示词（`subject_definitions` / `summary` / `retention_analysis` / `detailed_description` / `overall_soundscape` / `non_diegetic_music`），按铁律 2/3 写。发人物前先确认角色设定卡编号与参考图在远端存在；多角色/多场景段可用 2×2 合集参考图（见 `references/remote-api.md`）。
+**阶段 2 · 资产、参考图与提示词**：先按 [references/asset-setup.md](references/asset-setup.md) 出资产与参考图——远端 t2i 生成角色设定卡（双视角白底）/ 道具卡 / 场景空镜（EMPTY SET 无人），再把「该段主场景空镜 1 张 + 该段出场的角色/道具卡 ≤3 张」拼成每段一张 2×2 合集图（1920×1080 JPG ≤295KB），作为该段 i2v 的 `first_image`（**它就是视频第 1 帧**，段头残留靠阶段 5 补帧消除）。编号 = 提示词里的 `<Subject N>`，全程固定。再写每段一份 H3 七段式提示词（`subject_definitions` / `summary` / `retention_analysis` / `detailed_description` / `overall_soundscape` / `non_diegetic_music`），按铁律 2/3 写。
 
-**阶段 3 · 生成**：每段一个 seed（不要每段拉多候选浪费时间，除非用户要保险）。远端参数与提交/下载/轮询方式见 [references/remote-api.md](references/remote-api.md)。生成耗时，提交后立即起后台轮询，期间准备质检与合成脚本。
+**阶段 3 · 生成**：每段一个 seed（不要每段拉多候选浪费时间，除非用户要保险）。每段用各自的合集图做 `first_image` multipart 提交；远端参数与提交/下载/轮询方式见 [references/remote-api.md](references/remote-api.md)。生成耗时，提交后立即起后台轮询，期间准备质检与合成脚本。
 
 **阶段 4 · 质检**：下载后跑铁律 4 的双轨质检，不合格就改提示词重跑该段（不是换 seed）。
 
@@ -129,6 +132,7 @@ metadata:
 
 ## 参考文件
 
+- [references/asset-setup.md](references/asset-setup.md) — 角色设定图（t2i 双视角白底模板）、道具卡、场景空镜 EMPTY SET、每段一张 2×2 合集首帧参考图（拼合/压档/上传）
 - [references/c20f-prompt-writing.md](references/c20f-prompt-writing.md) — H3 七段结构、C20f 干净写法、新坑（旁白/词根）、镜头调度清单
 - [references/qc-and-staticfix.md](references/qc-and-staticfix.md) — ASR/逐帧双轨质检、静态头诊断、段头补帧命令、截尾
 - [references/remote-api.md](references/remote-api.md) — 远端提交/下载/轮询/取消、参数、参考图与健康检查

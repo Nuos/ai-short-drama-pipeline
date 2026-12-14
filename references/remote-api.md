@@ -68,14 +68,14 @@ requests.post(URL + '/api/task/%s/cancel' % tid, headers=H, timeout=30)
 
 `/api/refs` 返回项目库列表；确认 `first_image_name` 指向的集合图在远端存在再提交（生成成功过说明图在）。集合图只作外观/场景参考，提示词里明确要求忽略卡上编号、姓名文字、白底排版、水印。
 
-**集合参考图（2×2）做法**（多角色/多场景段常用）：
-- 把 4 张角色设定卡 / 场景图拼成 2×2 一张合集图（`compose_refs_*.py`），提示词里 `<Picture N>` 与合集格一一对应；
+**集合参考图（2×2）做法**（多角色/多场景段常用）——**完整制作方法（角色设定卡模板、拼合规格、压档、上传）见 [asset-setup.md](asset-setup.md)**，此处只列接口要点：
+- 把 4 张角色设定卡 / 场景图拼成 2×2 一张合集图，提示词里 `<Picture N>` 与合集格一一对应；
 - 合集图转 JPG 并压到 **≤295KB** 再以 multipart `first_image` 上传（超限会被拒或经隧道超时），返回的 `uploaded[0].name` 作 `first_image_name`；
 - 查看远端可用档位：`GET /api/options`（含 durations `4/5/6/8/10/12/15/20/25/30`、workflow 列表）。
 
 ## 【新坑 2026-12】角色卡生成（t2i）与首帧上传
 
-远端支持文生图做角色集合设定卡：`mode='t2i', workflow='qimage', duration='5', resolution='1080P', upscale='none', ratio='9:16 竖屏', seed, prompt, tags`，约 38 秒出图，返回 result_file。/api/options 里 t2i 可选 `zimage`/`qimage`。
+远端支持文生图做角色设定卡：`mode='t2i', workflow='qimage', steps='25', ratio='16:9 横屏'（与成片一致）, project, tags, prompt`，约 38 秒出图，返回 task id，轮询 `/api/tasks` 取 `result_file` 下载。`/api/options` 里 t2i 可选 `zimage`/`qimage`；**模板与写法见 [asset-setup.md](asset-setup.md)**。
 
 **i2v 的首帧图必须真实上传，不能只填文件名**：
 - 曾试图把 t2i 的 `result_file` 直接当 `first_image_name` 提交 i2v → HTTP 400 `这个模式需要上传首帧图片`。
