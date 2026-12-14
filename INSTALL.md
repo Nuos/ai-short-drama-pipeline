@@ -83,7 +83,7 @@ historical-drama-h3-episode-pipeline/
 ├── assets/                               README 配图
 ├── references/
 │   ├── asset-setup.md                     角色设定图（t2i 双视角模板）、道具卡、场景空镜、每段 2×2 合集首帧参考图
-│   ├── c20f-prompt-writing.md             H3 七段结构、C20f 干净写法、新坑（旁白/词根）、镜头调度清单
+│   ├── c20f-prompt-writing.md             H3 七段结构、C20f 写法、镜头调度、构图（脸优先）、全剧运镜多样性、场景指定
 │   ├── qc-and-staticfix.md                双轨质检、静态头诊断(与首帧差绝对阈值)、段头补帧命令、截尾
 │   ├── remote-api.md                      远端提交/下载/轮询/取消、参数、参考图、健康检查
 │   └── packaging-publish.md               字幕/音量均衡/合并/片尾/封面首帧/发布终检/回滚
